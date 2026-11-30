@@ -419,6 +419,7 @@
     /* ================= forms ================= */
     const FORM = {
       changePw: async (f) => { const u = S.employees.find(e => e.name === SESSION.user_name); if (!u) return; if (!await checkPw(u, f.cur)) { toast('Current password is wrong', 'bad'); return } if (f.pw1.length < 4) { toast('New password needs at least 4 characters', 'bad'); return } if (f.pw1 !== f.pw2) { toast('The new passwords do not match', 'bad'); return } await setPw(u, f.pw1); put('employees', u); audit('Password changed', u.name); closeModal(); toast('Password changed') },
+      cloudIn: () => connectCloud(),
       parkBill: (f) => { const label = parkDraft(f.label); closeModal(); toast(`Held as “${label}”. Press F11 or UnPark to restore.`); render() },
       renamePark: (f, el) => { const p = byId('parked', el.dataset.id); if (!p) return; p.label = String(f.label || '').trim() || p.label; put('parked', p); toast('Held bill renamed'); if ($('#modal').open) ACT.unpark(); else render() },
       pmaster: (f, el) => {

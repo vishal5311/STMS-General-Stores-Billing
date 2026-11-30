@@ -484,6 +484,6 @@ grant select on public.v_stock, public.v_low_stock, public.v_customer_balances,
 -- =====================================================================
 -- STEP 2 – allow your store login (change the email, remove the "--", run)
 -- =====================================================================
--- insert into public.store_members (user_id, note)
---   select id, 'store login' from auth.users where email = 'counter@yourshop.in'
---   on conflict do nothing;
+insert into public.store_members (user_id, note)
+select id, 'store login' from auth.users where email = 'demo@stms.com'
+on conflict do nothing;

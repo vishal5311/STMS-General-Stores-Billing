@@ -28,7 +28,7 @@
       CLOUD_STATE = { st, msg: msg || '' }; const el = $('#cloudTxt'); if (!el) return; const pending = Object.keys(SYNC).reduce((a, c) => a + S[c].filter(r => !r.synced_at || r.updated_at > r.synced_at).length, 0);
       el.textContent = st === 'off' ? 'Cloud: not connected' : st === 'syncing' ? 'Cloud: syncing…' : st === 'offline' ? `Cloud: offline – ${pending} waiting` : st === 'error' ? 'Cloud: sync failed' : `Cloud: synced ${S.settings.last_sync ? timeOf(S.settings.last_sync) : ''}${pending ? ` – ${pending} waiting` : ''}`; el.className = st === 'error' ? 'sess-warn' : ''; el.title = msg || ''
     }
-    async function authCall(path, body) { const c = cloudCfg(); const r = await fetch(c.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error_description || j.msg || j.message || ('Sign-in failed (' + r.status + ')')); return j }
+    async function authCall(path, body) { const c = cloudCfg(); const r = await fetch(c.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error_description || j.msg || j.message || j.error || ('Sign-in failed (' + r.status + ')')); return j }
     function saveAuth(j) { const old = S.settings.cloud || {}; S.settings.cloud = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (num(j.expires_in) || 3600) * 1000, email: (j.user && j.user.email) || old.email || '', user_id: (j.user && j.user.id) || old.user_id || '' }; dirty('settings') }
     async function cloudSignIn(email, password) { if (!cloudCfg()) throw new Error('Enter the Supabase project URL and anon key first'); const j = await authCall('token?grant_type=password', { email, password }); saveAuth(j); S.settings.supabase_email = email; dirty('settings') }
     async function getToken() {
@@ -94,7 +94,7 @@
         const sr = await (await req(c.url + '/rest/v1/store_settings?id=eq.store&select=*', { method: 'GET' })).json();
         if (sr[0]) { const rs = sr[0]; const ru = new Date(rs.updated_at).toISOString(); if (ru > (S.settings.store_updated_at || '')) { STORE_FIELDS.forEach(k => { if (rs[k] != null) S.settings[k] = NUM_COLS.has(k) || k === 'default_credit_limit' || k === 'counters' ? num(rs[k]) : rs[k] }); S.settings.store_updated_at = ru; S.settings.store_synced_at = ru } }
         if (pulled) { recomputeDerived(); bumpBillNumbers() }
-        S.settings.last_sync = nowISO(); S.settings.last_sync_msg = `${pushed} sent, ${pulled} received`; dirty('settings'); setCloud('ok');
+        S.settings.last_sync = nowISO(); S.settings.last_sync_msg = `${pushed} sent, ${pulled} received`; dirty('settings'); await flush(); setCloud('ok');
         if (!o.silent) toast(`Cloud sync complete – ${pushed} sent, ${pulled} received`);
         if (pulled) {
           const a = document.activeElement; const busy = isBilling() && ((S.draft.items.length && a && a.matches && a.matches('input')) || (a && a.id === 'entry' && a.value));
@@ -107,18 +107,44 @@
     window.addEventListener('online', () => { if (cloudReady()) syncNow({ silent: true }) });
     function cloudPanel() {
       const a = S.settings.cloud; const fixed = !!(CLOUD.url && CLOUD.anonKey);
+      const errNote = CLOUD_STATE.st === 'error' && S.settings.last_sync_msg ? `<p class="lgmsg" style="margin-top:6px">${esc(S.settings.last_sync_msg)}</p>` : '';
       return `${fixed ? `<p class="small">Project: <b>${esc(CLOUD.url)}</b></p>` : `<div class="formgrid"><label class="f wide">Supabase project URL<input id="cfUrl" value="${esc(S.settings.supabase_url)}" placeholder="https://your-project.supabase.co"></label><label class="f wide">Anon public key<input id="cfKey" value="${esc(S.settings.supabase_key)}"></label></div>`}
-  ${a && a.refresh_token ? `<p>Connected as <b>${esc(a.email || 'store user')}</b>. ${esc(S.settings.last_sync ? 'Last sync ' + fmtDT(S.settings.last_sync) + (S.settings.last_sync_msg ? ' – ' + S.settings.last_sync_msg : '') : 'Not synced yet.')}</p>
+  ${a && a.refresh_token ? `<p>Connected as <b>${esc(a.email || 'store user')}</b>. ${esc(S.settings.last_sync ? 'Last sync ' + fmtDT(S.settings.last_sync) + (S.settings.last_sync_msg ? ' – ' + S.settings.last_sync_msg : '') : 'Not synced yet.')}</p>${errNote}
    <div class="row"><label class="chk"><input type="checkbox" id="cfAuto" ${S.settings.auto_sync ? 'checked' : ''}> Sync automatically (every 3 minutes and after changes)</label></div>
    <div class="actions"><button type="button" class="btn quiet" data-act="cloudOut">Disconnect</button><button type="button" class="btn" data-act="cloudSync">Sync now</button></div>`
-          : `<div class="formgrid" style="margin-top:8px"><label class="f">Store login email<input id="cfEmail" type="email" value="${esc(S.settings.supabase_email || '')}" autocomplete="username"></label><label class="f">Password<input id="cfPass" type="password" autocomplete="current-password"></label></div>
-   <div class="actions"><button type="button" class="btn" data-act="cloudIn">Connect and sync</button></div>`}
+          : `<form data-form="cloudIn"><div class="formgrid" style="margin-top:8px"><label class="f">Store login email<input id="cfEmail" type="email" value="${esc(S.settings.supabase_email || '')}" autocomplete="username" required></label><label class="f">Password<input id="cfPass" type="password" autocomplete="current-password" required></label></div>
+   <p id="cfMsg" class="lgmsg" role="alert" style="margin:6px 0 0">${CLOUD_STATE.st === 'error' && S.settings.last_sync_msg ? esc(S.settings.last_sync_msg) : ''}</p>
+   <div class="actions"><button type="submit" id="cfBtn" class="btn">Connect and sync</button></div></form>`}
   <p class="small muted">Every counter computer signs in with the same store login. Bills, products, stock, customers and users are shared through the cloud. Billing keeps working offline and catches up when the internet returns.</p>`}
     async function connectCloud() {
       const u = $('#cfUrl'), k = $('#cfKey'); if (u) { S.settings.supabase_url = u.value.trim(); S.settings.supabase_key = k.value.trim(); dirty('settings') }
-      const email = $('#cfEmail').value.trim(), pw = $('#cfPass').value; if (!email || !pw) { toast('Enter the store login email and password', 'bad'); return }
-      try { setCloud('syncing'); await cloudSignIn(email, pw); $('#cfPass').value = ''; toast('Connected to the cloud – syncing now'); if ($('#modal').open) closeModal(); await syncNow() }
-      catch (e) { setCloud('error', e.message); toast(e instanceof TypeError ? 'Could not reach Supabase. Check the URL and the internet connection.' : e.message, 'bad'); return }
+      const email = ($('#cfEmail')?.value || '').trim(), pw = $('#cfPass')?.value || '';
+      const msg = $('#cfMsg'), btn = $('#cfBtn');
+      if (msg) msg.textContent = '';
+      if (!email || !pw) { const m = 'Enter the store login email and password'; if (msg) msg.textContent = m; toast(m, 'bad'); return }
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
+        setCloud('syncing');
+        await cloudSignIn(email, pw);
+        await flush();
+        if ($('#cfPass')) $('#cfPass').value = '';
+        if (btn) btn.textContent = 'Syncing…';
+        await syncNow();
+        if (CLOUD_STATE.st === 'error') {
+          if (msg) msg.textContent = S.settings.last_sync_msg || 'Sync failed';
+          return;
+        }
+        toast('Connected and synced with Supabase');
+        if ($('#modal').open) closeModal();
+      } catch (e) {
+        const err = e instanceof TypeError ? 'Could not reach Supabase. Check the URL and the internet connection.' : e.message;
+        setCloud('error', err);
+        if (msg) msg.textContent = err;
+        toast(err, 'bad');
+        return;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Connect and sync'; }
+      }
       if (!document.body.classList.contains('locked')) render()
     }
 
