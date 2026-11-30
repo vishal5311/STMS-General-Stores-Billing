@@ -16,7 +16,38 @@
   <div class="grid2"><div><h3>Recent bills</h3>${table(['Bill', 'Time', 'Customer', '#Total', 'Status'], recent.map(s => `<tr><td><button class="btn ghost sm" data-act="viewBill" data-id="${s.id}">${esc(s.bill_no)}</button></td><td>${fmtDT(s.created_at)}</td><td>${esc(s.customer_name)}</td><td class="num">${money(s.total)}</td><td>${s.balance_due > 0 ? `<span class="chip warn">Due ${money(s.balance_due)}</span>` : '<span class="chip ok">Paid</span>'}</td></tr>`), 'No bills yet.')}</div>
   <div><h3>Reorder list</h3>${table(['Code', 'Product', '#Stock', '#Reorder'], low.slice(0, 12).map(p => `<tr><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td class="num">${fq(p.stock)} ${esc(p.unit)}</td><td class="num">${fq(p.min_stock)}</td></tr>`), 'Every product is above its reorder quantity.')}</div></div>`;
     };
-    function parkedTable() { const ps = S.parked.filter(p => p.status === 'open'); return table(['Label', 'Held at', 'By', '#Items', '#Total', ''], ps.map(p => `<tr><td>${esc(p.label)}</td><td>${fmtDT(p.created_at)}</td><td>${esc(p.cashier)}</td><td class="num">${p.draft.items.length}</td><td class="num">${money(totals(p.draft).total)}</td><td><button class="btn sm" data-act="recall" data-id="${p.id}">Restore</button> <button class="btn quiet sm" data-act="dropPark" data-id="${p.id}">Discard</button></td></tr>`), 'No held bills. Press F10 in billing to hold a bill.') }
+    let PK_SEL = null;
+    function parkedGridHtml(isModal) {
+      const ps = S.parked.filter(p => p.status === 'open');
+      if (!PK_SEL || !ps.some(p => p.id === PK_SEL)) PK_SEL = ps[0]?.id || null;
+      const totAmt = ps.reduce((a, p) => a + totals(p.draft).total, 0);
+      const n = Math.max(14, ps.length);
+      let rows = '';
+      for (let i = 0; i < n; i++) {
+        const p = ps[i];
+        if (p) {
+          const sel = p.id === PK_SEL ? 'pk-sel' : '';
+          rows += `<tr class="pk-row ${sel}" data-pkid="${p.id}" tabindex="0"><td class="sn">${i + 1}</td><td class="pt pk-name">${esc(p.label)}</td><td class="pt">${fmtDT(p.created_at)}</td><td class="pt">${esc(p.cashier)}</td><td class="pt" style="text-align:right">${p.draft.items.length}</td><td class="pt" style="text-align:right"><b>${amt(totals(p.draft).total)}</b></td></tr>`;
+        } else {
+          rows += `<tr><td class="sn">${i + 1}</td><td class="pt">&nbsp;</td><td class="pt"></td><td class="pt"></td><td class="pt"></td><td class="pt"></td></tr>`;
+        }
+      }
+      const dis = PK_SEL ? '' : 'disabled';
+      return `<div class="bh" style="gap:8px 18px">
+        <div class="bf"><span class="lbl">HELD BILLS</span><span class="pk" style="background:#fff;min-width:70px">${ps.length}</span></div>
+        <div class="bf"><span class="lbl">DATE</span><span class="pk" style="background:#fff">${dmy(today())}</span></div>
+        <div class="bf"><span class="lbl">USER</span><span class="pk" style="background:#f2f23a;border-color:#9a9a20">${esc((S.settings.cashier || '').toUpperCase())}</span></div>
+      </div>
+      <div class="vgwrap"><table class="vg"><thead><tr><th>SNO</th><th>HELD BILL NAME</th><th>DATE / TIME</th><th>CASHIER</th><th style="text-align:right">ITEMS</th><th style="text-align:right">AMOUNT</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row" style="justify-content:center;align-items:center;gap:12px;margin:10px 0 6px"><span class="lbl" style="font-weight:700">TOTAL AMOUNT</span><span class="pk" style="background:#e9edd9;min-width:130px;justify-content:flex-end">${amt(totAmt)}</span></div>
+      <div class="fbtns" style="justify-content:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="qb" data-act="recall" data-id="${PK_SEL || ''}" ${dis}><u>R</u>estore</button>
+        <button type="button" class="qb" data-act="renamePark" data-id="${PK_SEL || ''}" ${dis}><u>E</u>dit Name</button>
+        <button type="button" class="qb" data-act="dropPark" data-id="${PK_SEL || ''}" ${dis}><u>D</u>iscard</button>
+        ${isModal ? `<button type="button" class="qb" data-act="close"><u>C</u>lose</button>` : `<button type="button" class="qb" data-act="exitWin"><u>C</u>lose</button>`}
+      </div>`;
+    }
+    function parkedTable() { return parkedGridHtml(false); }
     function billsView() { return `<div class="row" style="margin-bottom:10px"><label class="f">Search bill no. or customer<input data-filter="bills" value="${esc(FILTER.bills || '')}"></label><label class="f">Date<input type="date" data-filter="billsDate" value="${esc(FILTER.billsDate || '')}"></label></div><div id="list-bills">${billList()}</div>` }
     function billList() {
       const q = (FILTER.bills || '').toLowerCase(), dt = FILTER.billsDate || '';
@@ -30,10 +61,54 @@
       const list = S.products.filter(p => (!q || String(p.code).includes(q) || (p.barcode || '').includes(q) || p.name.toLowerCase().includes(q) || (p.name_ta || '').includes(q)) && (!c || p.category === c)).sort((a, b) => (+a.code || 0) - (+b.code || 0) || String(a.code).localeCompare(String(b.code)));
       return table(['Code', 'Barcode', 'Name', 'Tamil', 'Group', 'Rack', '#MRP', '#Sales', '#Cost', '#GST', '#Stock', ''], list.map(p => `<tr><td><b>${esc(p.code)}</b></td><td>${esc(p.barcode || '–')}</td><td>${esc(p.name)}${p.active === false ? ' <span class="chip">Inactive</span>' : ''}</td><td>${esc(p.name_ta || '')}</td><td>${esc(p.category || '')}</td><td>${esc(p.rack || '')}</td><td class="num">${amt(p.mrp)}</td><td class="num">${amt(p.price)}</td><td class="num">${amt(p.cost)}</td><td class="num">${p.gst}%</td><td class="num">${num(p.stock) <= num(p.min_stock) ? `<span class="chip bad">${fq(p.stock)}</span>` : fq(p.stock)}</td><td><button class="btn ghost sm" data-act="pmOpen" data-id="${p.id}">Edit</button></td></tr>`), S.products.length ? 'No products match.' : 'No products yet.');
     }
-    V.customers = () => `<div class="row" style="margin-bottom:10px"><label class="f" style="flex:1">Search name, phone or code<input data-filter="customers" value="${esc(FILTER.customers || '')}"></label><button class="btn" data-act="amOpen" data-grp="customer">Add customer</button></div><div id="list-customers">${customerList()}</div>`;
+    let CUST_EDIT_ID = null;
+    V.customers = () => {
+      const dueCnt = S.customers.filter(c => num(c.balance) > 0).length;
+      const totDue = S.customers.reduce((a, c) => a + Math.max(0, num(c.balance)), 0);
+      const rec = CUST_EDIT_ID ? byId('customers', CUST_EDIT_ID) : null;
+      const c = rec || { code: nextAccCode('customer'), name: '', phone: '', address: '', gstin: '', credit_limit: S.settings.default_credit_limit };
+      return `<div class="tiles">
+        <div class="tile"><div class="v">${S.customers.length}</div><div class="l">Total customers</div></div>
+        <div class="tile ${dueCnt ? 'warn' : ''}"><div class="v">${dueCnt}</div><div class="l">With balance due</div></div>
+        <div class="tile ${totDue > 0 ? 'warn' : 'ok'}"><div class="v">${money(totDue)}</div><div class="l">Total receivable</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:10px">
+        <h3 style="margin:0 0 8px">${rec ? `Edit Customer (${esc(rec.code)})` : 'Add New Customer'}</h3>
+        <form data-form="custSave" data-id="${rec ? rec.id : ''}">
+          <div class="formgrid">
+            <label class="f">Code<input name="code" required value="${esc(c.code)}"></label>
+            <label class="f wide">Customer Name<input id="cust_name" name="name" required value="${esc(c.name)}" placeholder="Full name"></label>
+            <label class="f">Phone<input name="phone" value="${esc(c.phone || '')}" placeholder="Mobile / phone"></label>
+            <label class="f wide">Address<input name="address" value="${esc(c.address || '')}" placeholder="Street, area, city"></label>
+            <label class="f">GSTIN<input name="gstin" value="${esc(c.gstin || '')}" maxlength="15" placeholder="Optional 15-char GSTIN"></label>
+            <label class="f">Credit Limit (₹)<input name="credit_limit" type="number" step="0.01" min="0" value="${esc(c.credit_limit ?? S.settings.default_credit_limit)}"></label>
+            ${rec ? `<div class="f">Current Balance<b style="padding:7px 0;color:var(--ink)">${drcr(num(rec.balance))}</b></div>` : `<label class="f">Opening Balance<input name="opening" type="number" step="0.01" min="0" placeholder="0.00"></label><label class="f">Dr / Cr<select name="ob_side">${opt('Dr', 'Dr (Owes you)', 'Dr')}${opt('Cr', 'Cr (Advance)', 'Dr')}</select></label>`}
+          </div>
+          <div class="fbtns" style="margin-top:10px;gap:8px">
+            <button type="submit" class="qb"><u>S</u>ave Customer</button>
+            <button type="button" class="qb" data-act="custReset">${rec ? 'New / Cancel Edit' : 'Clear'}</button>
+          </div>
+        </form>
+      </div>
+      <div class="row" style="margin-bottom:10px;gap:8px;align-items:end;flex-wrap:wrap">
+        <label class="f" style="flex:1;min-width:220px">Search name, phone, code, address or GSTIN<input data-filter="customers" value="${esc(FILTER.customers || '')}"></label>
+        <label class="f">Show<select data-filter="custMode">${opt('', 'All customers', FILTER.custMode)}${opt('due', 'With balance due', FILTER.custMode)}${opt('over', 'Over credit limit', FILTER.custMode)}</select></label>
+      </div><div id="list-customers">${customerList()}</div>`;
+    };
     function customerList() {
-      const q = (FILTER.customers || '').toLowerCase(); const list = S.customers.filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.code || '').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-      return table(['Code', 'Name', 'Phone', '#Balance', '#Credit limit', 'Last bill', ''], list.map(c => { const last = S.sales.filter(s => s.customer_id === c.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]; return `<tr><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td class="num">${num(c.balance) > 0 ? `<span class="chip warn">${money(c.balance)}</span>` : money(c.balance)}</td><td class="num">${num(c.credit_limit) ? money(c.credit_limit) : 'No limit'}</td><td>${last ? fmtD(last.date) : '–'}</td><td><button class="btn ghost sm" data-act="ledger" data-type="customer" data-id="${c.id}">Ledger</button><button class="btn ghost sm" data-act="receive" data-id="${c.id}">Receive</button><button class="btn ghost sm" data-act="amEdit" data-type="customer" data-id="${c.id}">Edit</button></td></tr>` }), 'No customers yet.')
+      const q = (FILTER.customers || '').toLowerCase(), m = FILTER.custMode || '';
+      const list = S.customers.filter(c =>
+        (!q || c.name.toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q) || (c.address || '').toLowerCase().includes(q) || (c.gstin || '').toLowerCase().includes(q)) &&
+        (m !== 'due' || num(c.balance) > 0) &&
+        (m !== 'over' || (num(c.credit_limit) > 0 && num(c.balance) > num(c.credit_limit)))
+      ).sort((a, b) => a.name.localeCompare(b.name));
+      return table(['Code', 'Name', 'Phone', 'Address', 'GSTIN', '#Credit limit', '#Bills / Spend', '#Balance due', 'Last bill', ''], list.map(c => {
+        const cs = liveSales().filter(s => s.customer_id === c.id);
+        const spend = cs.reduce((a, s) => a + num(s.total), 0);
+        const last = cs.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        const over = num(c.credit_limit) > 0 && num(c.balance) > num(c.credit_limit);
+        return `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.name)}</td><td>${esc(c.phone || '–')}</td><td class="wrap">${esc(c.address || '–')}</td><td>${esc(c.gstin || '–')}</td><td class="num">${num(c.credit_limit) ? money(c.credit_limit) : 'No limit'}</td><td class="num">${cs.length ? `${cs.length} (${money(spend)})` : '–'}</td><td class="num">${over ? `<span class="chip bad">${money(c.balance)}</span>` : num(c.balance) > 0 ? `<span class="chip warn">${money(c.balance)}</span>` : money(c.balance)}</td><td>${last ? fmtD(last.date) : '–'}</td><td style="white-space:nowrap"><button class="qb sm" data-act="billCust" data-id="${c.id}">Bill</button> <button class="btn ghost sm" data-act="ledger" data-type="customer" data-id="${c.id}">Ledger</button><button class="btn ghost sm" data-act="receive" data-id="${c.id}">Receive</button><button class="btn ghost sm" data-act="custEdit" data-id="${c.id}">Edit</button></td></tr>`;
+      }), 'No customers match.')
     }
     V.suppliers = () => `<div class="row" style="margin-bottom:10px"><span class="muted" style="flex:1">Balance is what you still owe each supplier.</span><button class="btn" data-act="amOpen" data-grp="supplier">Add supplier</button></div>${table(['Code', 'Name', 'Phone', 'GSTIN', '#You owe', 'Purchases', ''], [...S.suppliers].sort((a, b) => a.name.localeCompare(b.name)).map(s => `<tr><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${esc(s.gstin)}</td><td class="num">${num(s.balance) > 0 ? `<span class="chip warn">${money(s.balance)}</span>` : money(s.balance)}</td><td>${S.purchases.filter(p => p.supplier_id === s.id).length}</td><td><button class="btn ghost sm" data-act="ledger" data-type="supplier" data-id="${s.id}">Ledger</button><button class="btn ghost sm" data-act="paySupplier" data-id="${s.id}">Pay</button><button class="btn ghost sm" data-act="amEdit" data-type="supplier" data-id="${s.id}">Edit</button></td></tr>`), 'No suppliers yet.')}`;
     V.stock = () => {

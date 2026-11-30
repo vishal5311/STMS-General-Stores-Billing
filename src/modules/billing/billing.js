@@ -78,6 +78,14 @@
       if (due > 0 && cust && num(cust.credit_limit) > 0 && num(cust.balance) - oldDue + due > num(cust.credit_limit)) {
         if (!await ask(`${cust.name} will owe ${money(num(cust.balance) - oldDue + due)}, above the credit limit of ${money(cust.credit_limit)}.\nSave the bill anyway?`, { ok: 'Save anyway' })) return null;
       }
+      if (!opts.print && !opts.noConfirm) {
+        const act = await ask(`Bill total: ${money(t.total)}${due > 0 ? `\nBalance due: ${money(due)}` : ''}\n\nDo you want to save or print this bill?`, {
+          title: editing ? `Save Edited Bill ${editing.bill_no}` : 'Save / Print Bill',
+          buttons: [['Cancel', null], ['Save Only', 'save'], ['Save & Print', 'print']]
+        });
+        if (!act) return null;
+        if (act === 'print') opts = { ...opts, print: TAB === 'gst' ? 'a4' : 'receipt' };
+      }
       if (editing) reverseSale(editing, 'bill-edit');
       const bill_no = editing ? editing.bill_no : nextBillNo();
       const sale = {
@@ -185,7 +193,6 @@
         times.push(performance.now()); if (times.length > 40) times.shift();
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && SUGG.length) { e.preventDefault(); SI = (SI + (e.key === 'ArrowDown' ? 1 : -1) + SUGG.length) % SUGG.length; drawSugg(); return }
         if (e.key === 'Escape') { el.value = ''; hideSugg(); return }
-        if (e.key === '/') { e.preventDefault(); checkout(); return }
         if (e.key === 'Enter') {
           e.preventDefault(); const fast = isScannerBurst(times); times = [];
           if (SI >= 0 && SUGG[SI] && !$('#sugg').hidden) { const p = SUGG[SI]; hideSugg(); pickProduct(p, 1, false); return }
@@ -216,6 +223,7 @@
     }
     function handleEntry(raw, fast) {
       const v = raw.trim(); if (!v) return;
+      if (v === '/') { $('#entry').value = ''; hideSugg(); checkout(); return }
       const { qty, code } = parseEntry(v); const p = findByCode(code);
       if (!p) { toast(`No product with code or barcode "${v}". Press F3 to create it.`, 'bad'); $('#entry').select(); return }
       hideSugg(); pickProduct(p, qty, fast, qty !== 1);

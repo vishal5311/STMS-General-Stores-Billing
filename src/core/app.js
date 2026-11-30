@@ -59,11 +59,12 @@
         if (d.items.length) { const v = await ask('Start a new bill? The items on screen are not saved.', { title: 'New bill', buttons: [['Cancel', null], ['Discard items', 'discard'], ['Hold this bill', 'hold']] }); if (!v) return; if (v === 'hold') { ACT.park(); return } }
         S.draft = emptyDraft(); dirty('draft'); render()
       },
-      clearBill: async () => {
-        if (BROWSE) { BROWSE = null; render(); return }
-        const d = S.draft; if (!d.items.length && !d.customer_id && !d.edit_id && !d.discount && !d.received) { focusEntry(); return }
-        if (!await ask(d.edit_id ? 'Clear the screen and stop editing? The saved bill stays as it was.' : 'Clear all items, customer and payment from the screen?', { ok: 'Clear' })) return;
-        S.draft = emptyDraft(); dirty('draft'); render()
+      clearBill: () => {
+        BROWSE = null;
+        S.draft = emptyDraft();
+        dirty('draft');
+        render();
+        focusEntry();
       },
       editBill: () => { if (!needAdmin('edit saved bills')) return; const s = BROWSE && byId('sales', BROWSE); if (s) { startEdit(s); return } if (S.draft.edit_id) { toast('You are already editing this bill. Make your changes and press Save.', 'warn'); return } if (!S.sales.length) { toast('No saved bills to edit yet', 'warn'); return } pickBill('edit') },
       deleteBill: () => { if (!needAdmin('delete (cancel) bills')) return; const s = BROWSE ? byId('sales', BROWSE) : S.draft.edit_id ? byId('sales', S.draft.edit_id) : null; if (s) { cancelBill(s); return } if (!S.sales.length) { toast('No saved bills yet', 'warn'); return } pickBill('delete') },
@@ -95,8 +96,45 @@
       },
       checkout: () => checkout(),
       dirAdd: () => { const id = $('#dCode').value; const p = byId('products', id); if (!p) { toast('Choose a product by code or name', 'bad'); $('#dCode').focus(); return } const q = num($('#dQty').value); if (!(q > 0)) { toast('Enter a quantity', 'bad'); $('#dQty').focus(); return } const rv = $('#dRate').value; if (addToCart(p, q, rv === '' ? null : num(rv)) < 0) return; NEXT_FOCUS = '#dCode'; render() },
-      park: () => { if (BROWSE) { toast('This is a saved bill – nothing to hold. Press New to go back to billing.', 'warn'); return } const d = S.draft; if (!d.items.length) { toast('Nothing to hold – the bill is empty', 'warn'); return } const label = parkDraft(); toast(`Held as “${label}”. Press F11 or UnPark to restore.`); render() },
-      unpark: () => { const ps = S.parked.filter(p => p.status === 'open'); openModal('UnPark – held bills (F11)', ps.length ? ps.map(p => `<div class="parkitem"><span><b>${esc(p.label)}</b><br><span class="small muted">${p.draft.items.length} items – ${money(totals(p.draft).total)} – ${fmtDT(p.created_at)}</span></span><span><button class="qb" data-act="recall" data-id="${p.id}">Restore</button> <button class="qb sm" data-act="dropPark" data-id="${p.id}">Discard</button></span></div>`).join('') : '<p class="muted">No held bills. Press F10 to hold the current bill.</p>', () => $('#mbody .qb')?.focus()) },
+      park: () => {
+        if (BROWSE) { toast('This is a saved bill – nothing to hold. Press New to go back to billing.', 'warn'); return }
+        const d = S.draft; if (!d.items.length) { toast('Nothing to hold – the bill is empty', 'warn'); return }
+        const n = S.parked.filter(p => p.status === 'open').length + 1;
+        const def = d.customer_id ? custName(d.customer_id) : 'Counter bill ' + n;
+        openModal('Park / Hold Bill (F10)', `<form data-form="parkBill">
+          <div class="bh" style="gap:8px 16px;margin-bottom:8px">
+            <div class="bf"><span class="lbl">ITEMS</span><span class="pk" style="background:#fff">${d.items.length}</span></div>
+            <div class="bf"><span class="lbl">AMOUNT</span><span class="pk" style="background:#fff">${amt(totals(d).total)}</span></div>
+            <div class="bf"><span class="lbl">DATE</span><span class="pk" style="background:#fff">${dmy(today())}</span></div>
+          </div>
+          <div class="vgwrap"><table class="vg"><thead><tr><th>SNO</th><th>HELD BILL NAME</th></tr></thead><tbody>
+            <tr><td class="sn">1</td><td><input id="parkLabelIn" name="label" required value="${esc(def)}" placeholder="Enter any name, table, or customer"></td></tr>
+          </tbody></table></div>
+          <div class="fbtns" style="justify-content:center;gap:8px;margin-top:10px">
+            <button type="submit" class="qb"><u>S</u>ave / Hold</button>
+            <button type="button" class="qb" data-act="close"><u>C</u>lose</button>
+          </div>
+        </form>`, () => { $('#modal').classList.remove('wide'); const el = $('#parkLabelIn'); if (el) { el.focus(); el.select() } });
+      },
+      unpark: () => {
+        openModal('Held (Parked) Bills – UnPark (F11)', parkedGridHtml(true), () => {
+          $('#modal').classList.add('wide');
+          const sel = $('#mbody tr.pk-sel') || $('#mbody .qb');
+          if (sel) sel.focus();
+        });
+      },
+      renamePark: d => {
+        const p = byId('parked', d.id); if (!p) return;
+        openModal('Rename Held Bill', `<form data-form="renamePark" data-id="${p.id}">
+          <div class="vgwrap"><table class="vg"><thead><tr><th>SNO</th><th>HELD BILL NAME</th></tr></thead><tbody>
+            <tr><td class="sn">1</td><td><input id="parkRenIn" name="label" required value="${esc(p.label)}"></td></tr>
+          </tbody></table></div>
+          <div class="fbtns" style="justify-content:center;gap:8px;margin-top:10px">
+            <button type="submit" class="qb"><u>S</u>ave</button>
+            <button type="button" class="qb" data-act="unpark"><u>C</u>ancel</button>
+          </div>
+        </form>`, () => { const el = $('#parkRenIn'); if (el) { el.focus(); el.select() } });
+      },
       recall: d => {
         const p = byId('parked', d.id); if (!p) return;
         if (S.draft.items.length) { const n = S.parked.filter(x => x.status === 'open').length + 1; put('parked', { id: uid(), label: S.draft.customer_id ? custName(S.draft.customer_id) : 'Counter bill ' + n, draft: JSON.parse(JSON.stringify(S.draft)), cashier: S.settings.cashier || '', status: 'open' }); toast('The open bill was held so this one could be restored', 'warn') }
@@ -123,6 +161,9 @@
         openModal(`${p.code || ''} ${p.name} – ledger`, `<p class="muted">Dr = owes you / spent. Cr = paid / you owe. Current balance <b>${drcr(t === 'supplier' ? -num(p.balance) : num(p.balance))}</b></p>${table(['Date', 'Entry', 'Ref', 'Mode', '#Debit', '#Credit', '#Balance'], rows, 'No entries yet.')}`)
       },
       receive: d => { const c = byId('customers', d.id); if (!c) return; const st = vch('receipts'); st.rows = [{ accode: c.code, amount: num(c.balance) > 0 ? String(r2(c.balance)) : '' }]; st.focus = 0; NEXT_FOCUS = '.vin[data-f="amount"][data-i="0"]'; go('receipts') },
+      billCust: d => { const c = byId('customers', d.id); if (!c) return; BROWSE = null; S.draft.customer_id = c.id; dirty('draft'); go('pos') },
+      custEdit: d => { CUST_EDIT_ID = d.id; NEXT_FOCUS = '#cust_name'; render() },
+      custReset: () => { CUST_EDIT_ID = null; NEXT_FOCUS = '#cust_name'; render() },
       paySupplier: d => { const s = byId('suppliers', d.id); if (!s) return; const st = vch('payments'); st.rows = [{ accode: s.code, amount: num(s.balance) > 0 ? String(r2(s.balance)) : '' }]; st.focus = 0; NEXT_FOCUS = '.vin[data-f="amount"][data-i="0"]'; go('payments') },
       vNew: () => { VCH[TAB] = { date: today(), pay_type: vch(TAB).pay_type, rows: [], focus: 0 }; render() },
       vRemove: () => { const st = vch(TAB); st.rows.splice(st.focus, 1); render() },
@@ -378,6 +419,8 @@
     /* ================= forms ================= */
     const FORM = {
       changePw: async (f) => { const u = S.employees.find(e => e.name === SESSION.user_name); if (!u) return; if (!await checkPw(u, f.cur)) { toast('Current password is wrong', 'bad'); return } if (f.pw1.length < 4) { toast('New password needs at least 4 characters', 'bad'); return } if (f.pw1 !== f.pw2) { toast('The new passwords do not match', 'bad'); return } await setPw(u, f.pw1); put('employees', u); audit('Password changed', u.name); closeModal(); toast('Password changed') },
+      parkBill: (f) => { const label = parkDraft(f.label); closeModal(); toast(`Held as “${label}”. Press F11 or UnPark to restore.`); render() },
+      renamePark: (f, el) => { const p = byId('parked', el.dataset.id); if (!p) return; p.label = String(f.label || '').trim() || p.label; put('parked', p); toast('Held bill renamed'); if ($('#modal').open) ACT.unpark(); else render() },
       pmaster: (f, el) => {
         const id = el.dataset.id; const code = String(f.code).trim(); const bc = String(f.barcode || '').trim() || null;
         if (!code || !f.name.trim()) { toast('Product code and name are required', 'bad'); return }
@@ -404,6 +447,19 @@
         else { const old = rec ? byId('accounts', AM.id) : null; const a = { ...(old || { id: uid(), balance: 0 }), ...base, grp }; put('accounts', a); if (!old && ob > 0) { a.balance = side === 'Dr' ? ob : -ob; put('accounts', a); ledger('account', a.id, 'opening', '', side === 'Dr' ? ob : 0, side === 'Cr' ? ob : 0, '', 'Opening balance') } saved = a }
         toast(`${saved.code} ${saved.name} saved`); if (RETURN_TO_BILL && grp === 'customer') { S.draft.customer_id = saved.id; dirty('draft'); const t = RETURN_TO_BILL; RETURN_TO_BILL = null; AM = { type: null, id: null }; go(t); return }
         AM = { type: null, id: null }; FILTER.amGrp = grp; NEXT_FOCUS = '#am_name'; render()
+      },
+      custSave: (f, el) => {
+        const id = el.dataset.id || null; const code = f.code.trim();
+        if (!code || !f.name.trim()) { toast('Customer code and name are required', 'bad'); return }
+        if (allAccounts().some(a => a.code.toLowerCase() === code.toLowerCase() && a.id !== id)) { toast(`Code ${code} is already used`, 'bad'); return }
+        const old = id ? byId('customers', id) : null;
+        const ob = num(f.opening), side = f.ob_side || 'Dr';
+        const c = { ...(old || { id: uid(), balance: 0 }), code, name: f.name.trim(), phone: (f.phone || '').trim(), address: (f.address || '').trim(), gstin: (f.gstin || '').trim(), credit_limit: num(f.credit_limit) };
+        put('customers', c);
+        if (!old && ob > 0) { c.balance = side === 'Dr' ? ob : -ob; put('customers', c); ledger('customer', c.id, 'opening', '', side === 'Dr' ? ob : 0, side === 'Cr' ? ob : 0, '', 'Opening balance') }
+        audit(old ? 'Customer edited' : 'Customer added', `${c.code} ${c.name}`);
+        toast(`${c.code} ${c.name} saved`);
+        CUST_EDIT_ID = null; NEXT_FOCUS = '#cust_name'; render();
       },
       adjust: (f, el) => {
         const p = findByCode(f.code); if (!p) { toast('No product with that code', 'bad'); return } const q = num(f.qty); let delta = f.dir === 'in' ? q : f.dir === 'out' ? -q : r3(q - num(p.stock)); if (!delta) { toast('No change needed – stock already matches', 'warn'); return }
@@ -488,10 +544,26 @@
     let RETURN_TO_BILL = null;
 
     /* ================= global events ================= */
-    document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset, b) } });
-    document.addEventListener('dblclick', e => { if (e.target.closest('.wt') && !e.target.closest('button')) ACT.maxWin() });
+    document.addEventListener('click', e => {
+      const pk = e.target.closest('tr.pk-row');
+      if (pk) {
+        PK_SEL = pk.dataset.pkid;
+        const wrap = pk.closest('.wb, #mbody');
+        if (wrap) {
+          wrap.querySelectorAll('tr.pk-row').forEach(r => r.classList.toggle('pk-sel', r.dataset.pkid === PK_SEL));
+          wrap.querySelectorAll('[data-act="recall"],[data-act="renamePark"],[data-act="dropPark"]').forEach(b => { b.dataset.id = PK_SEL; b.disabled = false });
+        }
+        return;
+      }
+      const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset, b) }
+    });
+    document.addEventListener('dblclick', e => {
+      const pk = e.target.closest('tr.pk-row');
+      if (pk) { ACT.recall({ id: pk.dataset.pkid }); return }
+      if (e.target.closest('.wt') && !e.target.closest('button')) ACT.maxWin();
+    });
     document.addEventListener('submit', e => { const f = e.target.dataset.form; if (f && FORM[f]) { e.preventDefault(); FORM[f](Object.fromEntries(new FormData(e.target)), e.target) } });
-    const LISTS = { products: ['list-products', productList], productsCat: ['list-products', productList], customers: ['list-customers', customerList], stock: ['list-stock', stockList], stockMode: ['list-stock', stockList], bills: ['list-bills', billList], billsDate: ['list-bills', billList] };
+    const LISTS = { products: ['list-products', productList], productsCat: ['list-products', productList], customers: ['list-customers', customerList], custMode: ['list-customers', customerList], stock: ['list-stock', stockList], stockMode: ['list-stock', stockList], bills: ['list-bills', billList], billsDate: ['list-bills', billList] };
     document.addEventListener('input', e => { const t = e.target; if (t.dataset.filter && !t.dataset.rerender) { FILTER[t.dataset.filter] = t.value; const l = LISTS[t.dataset.filter]; if (l) relist(l[0], l[1]) } });
     document.addEventListener('change', async e => {
       const t = e.target;

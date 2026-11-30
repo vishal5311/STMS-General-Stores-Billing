@@ -5,6 +5,7 @@
       dir: '<rect x="4" y="3" width="16" height="18" fill="#1d2b5c" stroke="#0b1230"/>',
       product: '<circle cx="12" cy="6" r="3.6" fill="#1d3a7a"/><path d="M7 21v-8a5 5 0 0 1 10 0v8z" fill="#1d3a7a"/>',
       account: '<rect x="3" y="5" width="18" height="14" rx="1" fill="#3d4f6e"/><rect x="6" y="8" width="12" height="8" fill="#e9eef7"/><path d="M8 11h8M8 13.5h6" stroke="#3d4f6e"/>',
+      customers: '<circle cx="9" cy="7.5" r="3" fill="#1d3a7a"/><path d="M3.5 19v-2a4.5 4.5 0 0 1 9 0v2z" fill="#1d3a7a"/><circle cx="16.5" cy="8.5" r="2.3" fill="#2a8fd6"/><path d="M14 19v-1.5a3.5 3.5 0 0 1 6 0V19z" fill="#2a8fd6"/>',
       gst: '<path d="M12 4l7 8-7 8-7-8z" fill="#d2202a" stroke="#7a0a0a"/>',
       tamil: '<path d="M5 21V11M9 21V6M13 21V13M17 21V8" stroke-width="3" stroke="#6a2fd8"/><path d="M9 21V6" stroke="#d2202a" stroke-width="3"/>',
       purchase: '<path d="M6 2h9l4 4v16H6z" fill="#f4f4f4" stroke="#555"/><path d="M8 9h8M8 12h8M8 15h6" stroke="#777"/>',
@@ -14,7 +15,7 @@
       cash: '<circle cx="12" cy="12" r="9" fill="#d81e1e"/><circle cx="12" cy="12" r="4" fill="#ff6b6b"/>',
       exit: '<path d="M5 3h9v18H5z" fill="#2a8fd6"/><path d="M14 12h7M18 9l3 3-3 3" stroke="#1a6c2a" stroke-width="2" fill="none"/>'
     };
-    const TOOLBAR = [['pos', 'Billing (POS)'], ['dir', 'Billing (DIR)'], ['product', 'Product'], ['account', 'Account'], ['gst', 'Billing-GST'], ['tamil', 'Billing-Tamil'], ['purchase', 'Purchase'], ['ai', 'Bill Scan'], ['receipts', 'Receipts'], ['payments', 'Payments'], ['cash', 'Cash'], ['!logout', 'Exit', 'exit']];
+    const TOOLBAR = [['pos', 'Billing (POS)'], ['dir', 'Billing (DIR)'], ['product', 'Product'], ['account', 'Account'], ['customers', 'Customers'], ['gst', 'Billing-GST'], ['tamil', 'Billing-Tamil'], ['purchase', 'Purchase'], ['ai', 'Bill Scan'], ['receipts', 'Receipts'], ['payments', 'Payments'], ['cash', 'Cash'], ['!logout', 'Exit', 'exit']];
     const MENUS = [
       ['Master', [['product', 'Product Master'], ['products', 'Product List'], ['account', 'Account Master'], ['customers', 'Customers'], ['suppliers', 'Suppliers'], '-', ['offers', 'Offers & Promotions'], ['employees', 'Users / Employees'], ['hardware', 'Hardware & Devices'], '-', ['setup', 'Settings & Backup']]],
       ['Transaction', [['pos', 'Billing (POS)'], ['dir', 'Billing (DIR)'], ['gst', 'Billing-GST'], ['tamil', 'Billing-Tamil'], ['parked', 'Held (Parked) Bills'], '-', ['po', 'Purchase Orders'], ['purchase', 'Purchase Entry'], ['salesreturn', 'Sales Return'], ['purreturn', 'Purchase Return'], '-', ['receipts', 'Receipts'], ['payments', 'Payments'], ['cash', 'Cash Settlement (Day Close)'], '-', ['adjust', 'Stock Adjustment'], ['expiry', 'Expiry & Batch'], ['ai', 'AI Invoice Scanner']]],

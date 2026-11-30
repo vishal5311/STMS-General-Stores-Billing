@@ -24,7 +24,7 @@
     let BROWSE = null;
     const billOrder = () => [...S.sales].sort((a, b) => a.created_at.localeCompare(b.created_at));
     function saleTotals(s) { const mrp = r2(s.items.reduce((a, l) => a + l.qty * (l.mrp || l.rate), 0)); const net = r2(s.subtotal - s.discount); return { sub: s.subtotal, mrp, disc: s.discount, ro: s.round_off, total: s.total, tax: s.tax, taxable: r2(net - s.tax), save: r2(mrp - s.subtotal + s.discount), qty: r3(s.items.reduce((a, l) => a + +l.qty, 0)) } }
-    function parkDraft() { const d = S.draft; const n = S.parked.filter(p => p.status === 'open').length + 1; const label = d.customer_id ? custName(d.customer_id) : 'Counter bill ' + n; put('parked', { id: uid(), label, draft: JSON.parse(JSON.stringify(d)), cashier: S.settings.cashier || '', status: 'open' }); audit('Bill held', label); S.draft = emptyDraft(); dirty('draft'); return label }
+    function parkDraft(customLabel) { const d = S.draft; const n = S.parked.filter(p => p.status === 'open').length + 1; const label = (customLabel && String(customLabel).trim()) || (d.customer_id ? custName(d.customer_id) : 'Counter bill ' + n); put('parked', { id: uid(), label, draft: JSON.parse(JSON.stringify(d)), cashier: S.settings.cashier || '', status: 'open' }); audit('Bill held', label); S.draft = emptyDraft(); dirty('draft'); return label }
     async function startEdit(s) {
       if (!canModify(s, 'edited')) return; const d = S.draft;
       if (d.edit_id === s.id) { BROWSE = null; closeModal(); render(); return }
