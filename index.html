@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>STMS General Stores – POS Billing</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <style id="printCss"></style>
+  <style id="pageStyle"></style>
+</head>
+
+<body class="locked">
+  <div id="login" hidden>
+    <div class="lgbox">
+      <div class="lgart"><svg viewBox="0 0 300 420" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true">
+          <defs>
+            <linearGradient id="kbg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#0d2466" />
+              <stop offset=".55" stop-color="#3d67c4" />
+              <stop offset="1" stop-color="#dfe7f5" />
+            </linearGradient>
+            <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff1a8" />
+              <stop offset=".35" stop-color="#e2b23c" />
+              <stop offset=".7" stop-color="#9a6a12" />
+              <stop offset="1" stop-color="#f3d36b" />
+            </linearGradient>
+          </defs>
+          <rect width="300" height="420" fill="url(#kbg)" />
+          <g opacity=".18" fill="none" stroke="#fff" stroke-width="10">
+            <circle cx="230" cy="90" r="40" />
+            <circle cx="250" cy="330" r="55" />
+            <circle cx="70" cy="380" r="30" />
+          </g>
+          <ellipse cx="110" cy="215" rx="62" ry="120" fill="url(#gold)" stroke="#6b4708" stroke-width="3" />
+          <ellipse cx="110" cy="215" rx="48" ry="104" fill="none" stroke="#fff2b0" stroke-opacity=".6"
+            stroke-width="2" />
+          <circle cx="110" cy="120" r="7" fill="#6b4708" />
+          <circle cx="110" cy="312" r="7" fill="#6b4708" />
+          <circle cx="110" cy="196" r="16" fill="#2a1a02" />
+          <path d="M101 205h18l6 40h-30z" fill="#2a1a02" />
+          <rect x="104" y="196" width="140" height="18" rx="4" fill="url(#gold)" stroke="#6b4708" stroke-width="2" />
+          <path d="M128 214v22h12v-12h10v16h12v-26z" fill="url(#gold)" stroke="#6b4708" stroke-width="2" />
+          <ellipse cx="250" cy="205" rx="34" ry="62" fill="none" stroke="url(#gold)" stroke-width="16" />
+          <ellipse cx="250" cy="205" rx="34" ry="62" fill="none" stroke="#6b4708" stroke-width="2" />
+        </svg></div>
+      <form id="lgForm" class="lgform" autocomplete="off" aria-labelledby="lgStore">
+        <div class="lgstore" id="lgStore">STMS GENERAL STORES</div>
+        <label for="lgDate"><u>T</u>rans. Date</label><input id="lgDate" type="date" accesskey="t">
+        <label for="lgCounter"><u>C</u>ounter No:</label><select id="lgCounter" accesskey="c"></select>
+        <label for="lgUser"><u>U</u>ser Name:</label><select id="lgUser" accesskey="u"></select>
+        <label for="lgPass" id="lgPassL"><u>P</u>assword :</label><input id="lgPass" type="password" accesskey="p"
+          autocomplete="current-password">
+        <label for="lgNew1" class="lgnew" hidden>New password</label><input id="lgNew1" class="lgnew" type="password"
+          autocomplete="new-password" hidden>
+        <label for="lgNew2" class="lgnew" hidden>Confirm</label><input id="lgNew2" class="lgnew" type="password"
+          autocomplete="new-password" hidden>
+        <p id="lgMsg" class="lgmsg" role="alert"></p>
+        <div class="lgbtns"><button class="qb" type="button" id="lgCloud" data-act="cloudLogin"
+            style="margin-right:auto">Cloud setup</button><button class="qb" type="button"
+            id="lgClear">Clear</button><button class="qb green" type="submit"><u>L</u>ogin</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="apptitle" id="appTitle">Point Of Sales Billing Software (POS) – STMS 1.0 ——> STMS GENERAL STORES</div>
+  <nav class="menubar" id="menubar" aria-label="Menu"></nav>
+  <nav class="toolbar" id="toolbar" aria-label="Main toolbar"></nav>
+  <main id="main" tabindex="-1">
+    <p>Loading…</p>
+  </main>
+  <div class="statusbar"><span>Press - F1 Help</span><span id="clock"></span><span id="userTxt"></span><span
+      id="sessTxt"></span><span class="grow"></span><span><button type="button" class="sbtn" id="fsBtn"
+        data-act="fullScreen">⛶ Full screen (F4)</button></span><span><button type="button" class="sbtn"
+        data-act="logout">Logout</button></span><span><i id="netDot" class="dot"></i><b
+        id="netTxt">Online</b></span><span id="saveTxt">Loading…</span><span id="cloudTxt">Cloud: not connected</span>
+  </div>
+  <dialog id="modal" aria-labelledby="mtitle">
+    <div class="mhead">
+      <h2 id="mtitle"></h2><button data-act="close" aria-label="Close">✕</button>
+    </div>
+    <div id="mbody"></div>
+  </dialog>
+  <dialog id="ask" aria-labelledby="askT">
+    <div class="mhead">
+      <h2 id="askT"></h2>
+    </div>
+    <div id="askB" style="padding:14px 16px 16px"></div>
+  </dialog>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="printArea" aria-hidden="true"></div>
+  <div id="sugg" class="sugg" hidden role="listbox"></div>
+
+  <script defer src="config/app-config.js"></script>
+  <script defer src="src/shared/utilities/helpers.js"></script>
+  <script defer src="src/core/database.js"></script>
+  <script defer src="src/core/audit.js"></script>
+  <script defer src="src/shared/components/ui.js"></script>
+  <script defer src="src/core/permissions.js"></script>
+  <script defer src="src/core/sync.js"></script>
+  <script defer src="src/shared/components/navigation.js"></script>
+  <script defer src="src/modules/billing/billing.js"></script>
+  <script defer src="src/modules/inventory/products.js"></script>
+  <script defer src="src/modules/accounts/accounts.js"></script>
+  <script defer src="src/modules/purchases/purchases.js"></script>
+  <script defer src="src/modules/analytics/analytics.js"></script>
+  <script defer src="src/modules/ai-assistant/billscan.js"></script>
+  <script defer src="src/modules/inventory/forecasting.js"></script>
+  <script defer src="src/modules/purchase-orders/purchase-orders.js"></script>
+  <script defer src="src/core/app.js"></script>
+</body>
+
+</html>
