@@ -1696,9 +1696,7 @@
       font-weight: 700
     }
 
-    body.fs .apptitle,
-    body.fs .menubar,
-    body.fs .toolbar {
+    body.fs .apptitle {
       display: none
     }
 
@@ -1720,16 +1718,12 @@
       flex: 1
     }
 
-    body.fs .qgrid {
-      height: max(220px, calc(100vh - 425px))
-    }
-
-    body.fs .dir .qgrid {
-      height: max(200px, calc(100vh - 485px))
-    }
-
-    body.wmax:not(.fs) .qgrid {
+    body.wmax .qgrid {
       height: max(170px, calc(100vh - 520px))
+    }
+
+    body.wmax .dir .qgrid {
+      height: max(160px, calc(100vh - 560px))
     }
 
     dialog.wide {
